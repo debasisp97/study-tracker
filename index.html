@@ -164,6 +164,8 @@ li.done .it .t{color:var(--mut);text-decoration:line-through}
 textarea,input[type=text],input[type=date],input[type=number],select{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);min-height:44px}
 textarea{resize:vertical;min-height:80px}
 label.f{display:block;margin-top:12px}
+input[type=password]{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);min-height:44px}
+.bk .row{flex-wrap:wrap;gap:8px}
 label.f>span{display:block;font-size:13px;color:var(--mut);font-weight:500;margin-bottom:4px}
 .goal{font:600 20px/1.3 "Space Grotesk",sans-serif;margin:4px 0 0}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--blue);color:#fff;vertical-align:middle}
@@ -234,7 +236,7 @@ const clampDay=d=>{const f=firstDay(),l=lastDay();if(!f)return d;return d<f?f:d>
 let M={},metaReady=false,metaBusy=false,metaPend=false,toastEntry=null;
 function setSync(){
   if(!db){syncEl.textContent=failed?"Not saving: storage unavailable":"Loading…";return}
-  if(db.local){syncEl.textContent=failed?"Some changes not saved":"Saved in this browser";return}
+  if(db.local){syncEl.textContent=failed?"Some changes not saved":cloudOn()?(cloud.state==="syncing"?"Syncing…":cloud.state==="error"?"Sync failed, saved here":"Synced with GitHub"):"Saved in this browser";return}
   const b=Object.keys(busy).some(k=>busy[k])||metaBusy;
   syncEl.textContent=failed?"Some changes not saved":b?"Saving…":ready?"All changes saved":"Connecting…";
 }
@@ -468,7 +470,7 @@ function vPlan(){
   <div class="sec"><h2>Checkpoints</h2><ul class="cps">${all.filter(w=>w.cp).map(w=>`<li><span class="tag ${w.cp.x?"ok":w.end<t?"late":"lt"}">${w.cp.x?"Passed":w.end<t?"Not passed":esc(fmt(w.end,{month:"short",day:"numeric"}))}</span><div class="sp"><b>Checkpoint ${esc(w.cp.k)}</b> · Week ${w.n}<p>${esc(w.cp.t)}</p></div><button class="btn ic" type="button" data-goal="${kOf(w)}" aria-label="Edit checkpoint ${esc(w.cp.k)}">✎</button></li>`).join("")}</ul></div>
   <div class="sec"><h2>Week by week</h2>${all.map(w=>{const d=sum(w.items,doneH),tg=w.target||sum(w.items,i=>i.h);return `<button type="button" class="wkrow ${kOf(w)===curK?"cur":""}" data-gowk="${kOf(w)}"><span>W${w.n} ${esc(fmt(w.start,{month:"short",day:"numeric"}))}</span><span class="tr"><i class="${d>=tg&&tg?"ok":""}" style="width:${pct(d,tg)}%"></i></span><em>${hrs(d)}/${hrs(tg)}${w.gd?" ✓":""}</em></button>`}).join("")}</div>
   <div class="sec"><h2>By phase</h2>${Object.keys(ph).map(k=>`<div class="cat" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) 6.5em"><span><b>${esc(PH[k])}</b><br><span class="lbl">${esc(fmt(ph[k].s,{month:"short",day:"numeric"}))} to ${esc(fmt(ph[k].e,{month:"short",day:"numeric"}))}</span></span><div class="bar"><i style="width:${pct(ph[k].d,ph[k].p)}%"></i></div><em>${hrs(ph[k].d)}/${hrs(ph[k].p)} h</em></div>`).join("")}</div>
-  <div class="sec"><h2>By area</h2>${Object.keys(cat).sort((a,b)=>cat[b].p-cat[a].p).map(c=>`<div class="cat"><span class="chip" style="--c:${(CATS[c]||CATS.other)[1]}">${(CATS[c]||CATS.other)[0]}</span><div class="bar"><i style="width:${pct(cat[c].d,cat[c].p)}%;background:${(CATS[c]||CATS.other)[1]}"></i></div><em>${hrs(cat[c].d)}/${hrs(cat[c].p)} h</em></div>`).join("")}</div>`;
+  <div class="sec"><h2>By area</h2>${Object.keys(cat).sort((a,b)=>cat[b].p-cat[a].p).map(c=>`<div class="cat"><span class="chip" style="--c:${(CATS[c]||CATS.other)[1]}">${(CATS[c]||CATS.other)[0]}</span><div class="bar"><i style="width:${pct(cat[c].d,cat[c].p)}%;background:${(CATS[c]||CATS.other)[1]}"></i></div><em>${hrs(cat[c].d)}/${hrs(cat[c].p)} h</em></div>`).join("")}</div>${db&&db.local?bkHtml():""}`;
 }
 function resHtml(res,q){return q?(res.length?`<ul class="items">${res.map(i=>itemRow(i,{date:1})).join("")}</ul>`:`<p class="note">No items match “${esc(q)}”.</p>`):""}
 function render(){
@@ -598,6 +600,10 @@ function reorder(iid,dir){
 /* ---------- events ---------- */
 app.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
+  if(b.id==="bk-export"){exportBackup();return}
+  if(b.id==="bk-import"){document.getElementById("bk-file").click();return}
+  if(b.id==="bk-sync"){openSyncSheet();return}
+  if(b.id==="bk-now"){sync().then(()=>render());return}
   if(b.dataset.tick){const[k,ix]=findItem(b.dataset.tick);if(!k)return;const dd=W[k].items[ix].d,was=dayState(dd);if(change([k],()=>{const i=W[k].items[ix];i.x=!i.x},null,false)&&was!=="ok"&&dayState(dd)==="ok"&&dd<=today())celebrate(dd===today()?"Day complete. Great work!":"Day complete");return}
   if(b.dataset.edit){const[k,ix]=findItem(b.dataset.edit);if(k){if(!ready){toast("Still loading your saved data.");return}openSheet(clone(W[k].items[ix]),false)}return}
   if(b.dataset.more){openMenu(b.dataset.more);return}
@@ -691,6 +697,136 @@ async function loadPlan(b){
   fin();cur=clampDay(today());render();toast("Plan loaded",false);
 }
 loadTimer=setTimeout(()=>{if(!ready){syncEl.textContent=ids().length?"Showing saved copy, may be out of date":"Can't reach saved data yet";if(!ids().length)app.innerHTML=`<p class="empty">Your saved plan can't be reached yet. It will appear here as soon as it loads.</p>`}},10000);
+
+/* ---------- backup and GitHub sync (copy outside Claude only) ---------- */
+const LP="jsp-tracker:",CP="jsp-cloud:",GFILE="study-tracker.json";
+const cloud={state:"idle",msg:"",busy:false,again:false,timer:null,last:0};
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}};
+const cloudOn=()=>!!lsGet(CP+"token");
+function docKeys(){const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(LP)&&k.indexOf("/")>0)o.push(k)}}catch(e){}return o}
+function dumpAll(){const o={};docKeys().forEach(k=>{try{o[k.slice(LP.length)]=JSON.parse(localStorage.getItem(k))}catch(e){}});return o}
+function writeDocs(docs){const keep={};Object.keys(docs).forEach(p=>{if(p.indexOf("/")>0&&docs[p]!=null){keep[LP+p]=1;lsSet(LP+p,JSON.stringify(docs[p]))}});docKeys().forEach(k=>{if(!keep[k])lsSet(k,null)})}
+const getDirty=()=>{try{return JSON.parse(lsGet(CP+"dirty")||"{}")}catch(e){return{}}};
+function localWrote(p){if(!cloudOn())return;const d=getDirty();d[p]=Date.now();lsSet(CP+"dirty",JSON.stringify(d));clearTimeout(cloud.timer);cloud.timer=setTimeout(sync,1500)}
+function setCloud(st,msg){cloud.state=st;cloud.msg=msg||"";if(st==="ok")cloud.last=Date.now();try{setSync();const z=document.getElementById("bk-st");if(z)z.textContent=bkStatus()}catch(e){}}
+async function gh(path,opt){
+  const r=await fetch("https://api.github.com"+path,Object.assign({cache:"no-store"},opt||{},{headers:{"Authorization":"Bearer "+lsGet(CP+"token"),"Accept":"application/vnd.github+json","Content-Type":"application/json"}}));
+  if(r.status===401)throw new Error("GitHub didn't accept the token. Check that it's pasted in full and hasn't expired.");
+  if(r.status===403||r.status===404&&!/^\/gists\/[^/]+$/.test(path))throw new Error("The token can't reach your gists. Make sure it has the gist permission.");
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error("GitHub answered "+r.status+". Your edits are safe in this browser; try again later.");
+  return r.json();
+}
+async function findGist(){
+  for(let pg=1;pg<=5;pg++){const l=await gh("/gists?per_page=100&page="+pg);if(!l||!l.length)break;const g=l.find(x=>x.files&&x.files[GFILE]);if(g)return g.id;if(l.length<100)break}
+  return null;
+}
+async function getRemote(){
+  let id=lsGet(CP+"gist");
+  if(!id){id=await findGist();if(!id)return null;lsSet(CP+"gist",id)}
+  const g=await gh("/gists/"+id);
+  if(!g){lsSet(CP+"gist",null);return null}
+  const f=g.files&&g.files[GFILE];if(!f)return null;
+  let txt=f.content;if(f.truncated){const r=await fetch(f.raw_url,{cache:"no-store"});txt=await r.text()}
+  const j=JSON.parse(txt);return j&&j.docs?j:null;
+}
+async function putRemote(docs){
+  const at=Date.now(),body={files:{[GFILE]:{content:JSON.stringify({app:"jsp-tracker",v:1,savedAt:at,docs})}}};
+  const id=lsGet(CP+"gist");
+  if(id)await gh("/gists/"+id,{method:"PATCH",body:JSON.stringify(body)});
+  else{const g=await gh("/gists",{method:"POST",body:JSON.stringify(Object.assign({description:"Study tracker sync (private)",public:false},body))});lsSet(CP+"gist",g.id)}
+  return at;
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const isObj=x=>x&&typeof x==="object"&&!Array.isArray(x);
+function merge3(b,l,r){
+  if(same(l,b))return r;if(same(r,b)||same(l,r))return l;
+  if(isObj(b)&&isObj(l)&&isObj(r)){const o={};new Set([...Object.keys(l),...Object.keys(r)]).forEach(k=>{const v=merge3(b[k],l[k],r[k]);if(v!==undefined)o[k]=v});return o}
+  if(Array.isArray(l)&&Array.isArray(r)&&l.concat(r).every(x=>isObj(x)&&x.id)){
+    const B={},L={},Rm={};(Array.isArray(b)?b:[]).forEach(x=>{if(isObj(x))B[x.id]=x});l.forEach(x=>L[x.id]=x);r.forEach(x=>Rm[x.id]=x);
+    const out=[];
+    r.forEach(x=>{const id=x.id;if(!L[id]){if(B[id]&&same(B[id],x))return;if(!B[id])out.push(x);else out.push(x);return}out.push(merge3(B[id],L[id],x))});
+    l.forEach((x,j)=>{const id=x.id;if(Rm[id])return;if(B[id]&&same(B[id],x))return;
+      let pos=-1;for(let q=j-1;q>=0;q--){const at=out.findIndex(y=>y.id===l[q].id);if(at>=0){pos=at;break}}out.splice(pos+1,0,x)});
+    return out;
+  }
+  return l;
+}
+function getBase(){try{return JSON.parse(lsGet(CP+"base")||"null")}catch(e){return null}}
+async function sync(){
+  if(!cloudOn())return;
+  if(cloud.busy){cloud.again=true;return}
+  cloud.busy=true;setCloud("syncing");const t0=Date.now();
+  try{
+    const r=await getRemote(),seen=Number(lsGet(CP+"seen")||0),dirty=getDirty(),dp=Object.keys(dirty);
+    let docs=null;
+    if(r&&r.savedAt>seen){
+      docs=r.docs;const base=getBase();dp.forEach(p=>{const v=lsGet(LP+p),l=v==null?undefined:JSON.parse(v);const m=base?merge3(base[p],l,docs[p]):l;if(m===undefined)delete docs[p];else docs[p]=m});
+      writeDocs(docs);lsSet(CP+"seen",String(r.savedAt));if(db&&db.refreshAll)db.refreshAll();
+    }
+    if(!docs&&r&&!dp.length)docs=r.docs;
+    if(dp.length||!r){docs=docs||dumpAll();const at=await putRemote(docs);lsSet(CP+"seen",String(at))}
+    lsSet(CP+"base",JSON.stringify(docs));
+    const d2=getDirty();Object.keys(d2).forEach(p=>{if(d2[p]<=t0)delete d2[p]});lsSet(CP+"dirty",JSON.stringify(d2));
+    setCloud("ok");
+  }catch(e){setCloud("error",e&&e.message||"Sync failed.")}
+  finally{cloud.busy=false;if(cloud.again||Object.keys(getDirty()).length&&cloud.state==="ok"){cloud.again=false;clearTimeout(cloud.timer);cloud.timer=setTimeout(sync,800)}}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&db&&db.local&&cloudOn())sync()});
+function bkStatus(){
+  if(!cloudOn())return "Your edits are saved in this browser only. Export a backup now and then, or turn on GitHub sync so they follow you to other devices.";
+  if(cloud.state==="syncing")return "Syncing with GitHub…";
+  if(cloud.state==="error")return "Sync failed: "+cloud.msg;
+  return "Synced with a private gist on your GitHub account"+(cloud.last?", last at "+new Date(cloud.last).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"")+". Edits are also saved in this browser.";
+}
+function bkHtml(){return `<div class="sec zone bk"><h2>Backup and sync</h2><p class="note" id="bk-st" style="margin:0 0 10px">${esc(bkStatus())}</p><div class="row"><button class="btn" type="button" id="bk-export">Export a backup</button><button class="btn" type="button" id="bk-import">Import a backup</button><button class="btn p" type="button" id="bk-sync">${cloudOn()?"GitHub sync settings":"Turn on GitHub sync"}</button>${cloudOn()?`<button class="btn" type="button" id="bk-now">Sync now</button>`:""}</div><input type="file" id="bk-file" accept=".json,application/json" hidden></div>`}
+function exportBackup(){
+  const data=JSON.stringify({app:"jsp-tracker",v:1,exportedAt:new Date().toISOString(),docs:dumpAll()});
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download="study-tracker-backup-"+today()+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  toast("Backup downloaded",null);
+}
+function markAllDirty(){if(!cloudOn())return;const d={},t=Date.now();docKeys().forEach(k=>d[k.slice(LP.length)]=t);lsSet(CP+"dirty",JSON.stringify(d))}
+function useDocs(docs,msg){writeDocs(docs);markAllDirty();toast(msg,null);const go2=()=>location.reload();if(cloudOn()){sync().then(go2,go2)}else go2()}
+document.addEventListener("change",e=>{
+  if(e.target.id!=="bk-file"||!e.target.files||!e.target.files[0])return;
+  const f=e.target.files[0];e.target.value="";
+  new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsText(f)}).then(t=>{let j=null;try{j=JSON.parse(t)}catch(x){}
+    if(!j||j.app!=="jsp-tracker"||!j.docs||!Object.keys(j.docs).some(p=>p.startsWith("weeks/"))){toast("That file isn't a tracker backup.");return}
+    const n=Object.keys(j.docs).filter(p=>p.startsWith("weeks/")).length,when=j.exportedAt?new Date(j.exportedAt).toLocaleString():"an earlier export";
+    showSheet(`<h2>Import this backup?</h2><p>It has ${n} weeks, saved ${esc(when)}. It replaces everything in this browser${cloudOn()?" and in your GitHub sync":""}.</p><p class="note">Export a backup first if you might want today's version back.</p><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn" type="button" id="e-cancel">Cancel</button><button class="btn p" type="button" id="bk-go">Replace with backup</button></div>`,false);
+    sheet.querySelector("#bk-go").onclick=()=>{closeSheet();useDocs(j.docs,"Backup imported")};
+  });
+});
+function openSyncSheet(){
+  const on=cloudOn();
+  showSheet(`<h2>GitHub sync</h2>
+  <p style="margin:0 0 8px">Your edits are saved to a private gist on your GitHub account after every change, and loaded from it when you open this page, so they follow you to any browser or device.</p>
+  <p class="note" style="margin:0">Make a token on GitHub at Settings, Developer settings, Personal access tokens, Tokens (classic). Tick only the <b>gist</b> box. The token stays in this browser and is sent only to GitHub. If you clear this browser's data, paste it again.</p>
+  ${on?`<p class="note" style="margin:10px 0 0">Sync is on${lsGet(CP+"gist")?" with gist "+esc(lsGet(CP+"gist")).slice(0,8)+"…":""}.</p>`:""}
+  <label class="f"><span>${on?"Replace the token":"Paste your token"}</span><input type="password" id="tk" autocomplete="off" spellcheck="false" placeholder="ghp_…"></label>
+  <p class="note" id="e-msg"></p>
+  <div class="row" style="margin-top:8px">${on?`<button class="btn d" type="button" id="tk-off">Turn off sync</button>`:""}<span class="sp"></span><button class="btn" type="button" id="e-cancel">Close</button><button class="btn p" type="button" id="tk-go">${on?"Save token":"Turn on sync"}</button></div>`,false);
+  const m=sheet.querySelector("#e-msg");
+  if(on)sheet.querySelector("#tk-off").onclick=()=>{["token","gist","seen","dirty","base"].forEach(k=>lsSet(CP+k,null));closeSheet();setSync();render();toast("GitHub sync turned off. Your edits stay in this browser.",null)};
+  sheet.querySelector("#tk-go").onclick=async()=>{
+    const tk=sheet.querySelector("#tk").value.trim();if(!tk){m.textContent="Paste the token first.";return}
+    const old=lsGet(CP+"token");lsSet(CP+"token",tk);if(!on){lsSet(CP+"gist",null);lsSet(CP+"seen",null);lsSet(CP+"dirty",null);lsSet(CP+"base",null)}
+    m.textContent="Checking with GitHub…";
+    let r=null;try{r=await getRemote()}catch(e){lsSet(CP+"token",old);m.textContent=e.message;return}
+    if(on){closeSheet();sync().then(()=>render());toast("Token saved",null);return}
+    const hasLocal=docKeys().some(k=>k.startsWith(LP+"weeks/"));
+    if(r&&hasLocal){
+      const when=new Date(r.savedAt).toLocaleString();
+      m.innerHTML=`You already have a synced copy from ${esc(when)}. Which one should this browser use?<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><button class="btn p" type="button" id="tk-remote">Use the GitHub copy</button><button class="btn" type="button" id="tk-local">Keep this browser's copy</button></div>`;
+      m.querySelector("#tk-remote").onclick=()=>{lsSet(CP+"dirty",null);lsSet(CP+"seen",String(r.savedAt));lsSet(CP+"base",JSON.stringify(r.docs));closeSheet();writeDocs(r.docs);location.reload()};
+      m.querySelector("#tk-local").onclick=()=>{lsSet(CP+"seen",String(r.savedAt));markAllDirty();closeSheet();sync().then(()=>{render();toast("This browser's copy is now synced",null)})};
+      return;
+    }
+    if(r){lsSet(CP+"seen",String(r.savedAt));lsSet(CP+"base",JSON.stringify(r.docs));closeSheet();writeDocs(r.docs);location.reload();return}
+    markAllDirty();closeSheet();await sync();render();toast(cloud.state==="ok"?"GitHub sync is on":"Sync couldn't start: "+cloud.msg,null);
+  };
+}
 function localDb(){
   const P="jsp-tracker:",ls=window.localStorage,meta={fromCache:false},subs=[];
   const read=p=>{try{const v=ls.getItem(P+p);return v?JSON.parse(v):null}catch(e){return null}};
@@ -700,13 +836,15 @@ function localDb(){
   const fire=p=>setTimeout(()=>subs.slice().forEach(x=>{if(x.c&&p.startsWith(x.c+"/"))x.f(snapC(x.c));else if(x.d===p)x.f(snapD(p))}),0);
   const sub=(x)=>{subs.push(x);setTimeout(()=>x.f(x.c?snapC(x.c):snapD(x.d)),0);return()=>{const i=subs.indexOf(x);if(i>=0)subs.splice(i,1)}};
   window.addEventListener("storage",e=>{if(e.key&&e.key.startsWith(P))fire(e.key.slice(P.length))});
-  return{local:true,
+  return{local:true,refreshAll:()=>setTimeout(()=>subs.slice().forEach(x=>x.f(x.c?snapC(x.c):snapD(x.d))),0),
     collection:c=>({get:async()=>snapC(c),onSnapshot:(f,err)=>sub({c,f})}),
-    doc:p=>({get:async()=>snapD(p),set:async v=>{ls.setItem(P+p,JSON.stringify(v));fire(p)},delete:async()=>{ls.removeItem(P+p);fire(p)},onSnapshot:(f,err)=>sub({d:p,f})})};
+    doc:p=>({get:async()=>snapD(p),set:async v=>{ls.setItem(P+p,JSON.stringify(v));fire(p);localWrote(p)},delete:async()=>{ls.removeItem(P+p);fire(p);localWrote(p)},onSnapshot:(f,err)=>sub({d:p,f})})};
 }
 function openDb(){
   if(window.claude&&typeof window.claude.use==="function")return window.claude.use("db");
-  try{const k="jsp-tracker:probe";window.localStorage.setItem(k,"1");window.localStorage.removeItem(k);return Promise.resolve(localDb())}catch(e){return Promise.resolve(null)}
+  try{const k="jsp-tracker:probe";window.localStorage.setItem(k,"1");window.localStorage.removeItem(k)}catch(e){return Promise.resolve(null)}
+  if(!cloudOn())return Promise.resolve(localDb());
+  return Promise.race([sync(),new Promise(r=>setTimeout(r,8000))]).catch(()=>{}).then(()=>localDb());
 }
 openDb().then(d=>{
   db=d;
