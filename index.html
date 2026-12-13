@@ -38,6 +38,15 @@ header>.wrap:not(.top){display:block;padding-top:0;padding-bottom:0}
 .ring{position:relative;flex:none;display:grid;justify-items:center;gap:2px;border:0;background:none;color:#fff;padding:0}
 .ring .rv{position:absolute;top:0;left:0;width:64px;height:64px;display:grid;place-items:center;font:700 15px "Space Grotesk",sans-serif}
 .ring small{font-size:12px;opacity:.85}
+.fin{margin-top:12px}
+.fb{position:relative;display:block;width:100%;text-align:left;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:rgba(0,0,0,.18);color:#fff;padding:10px 12px 12px}
+.fb:after{content:"✎ Edit";position:absolute;top:9px;right:12px;font-size:12px;opacity:.8}
+.fb .k{padding-right:56px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb b{display:block;font:700 clamp(24px,6.5vw,32px)/1.1 "Space Grotesk",sans-serif;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.fb small{display:block;font-size:12px;opacity:.88}
+.fbar{display:block;height:6px;border-radius:99px;background:rgba(255,255,255,.2);margin-top:8px;overflow:hidden}
+.fbar i{display:block;height:100%;border-radius:99px;background:#ffd166;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.fb.hot{border-color:#ffd166}
 .track{margin-top:14px}
 .segs{display:grid;grid-template-columns:repeat(37,minmax(0,1fr));gap:2px;height:10px}
 .segs i{border-radius:2px;background:rgba(255,255,255,.22)}
@@ -314,6 +323,8 @@ function hud(){
   const past=w.items.filter(i=>i.d<t),behindWk=started&&sum(past,i=>i.h)-sum(past,doneH)>0.5,left=dDiff(t,w.deadline);
   const hotW=!w.gd&&s.d<tg&&(behindWk||left<=1);
   const items=wks().flatMap(x=>x.items),dAll=sum(items,doneH),pAll=sum(items,i=>i.h),gap=dAll-sum(items.filter(i=>i.d<t),i=>i.h);
+  const fin=(M&&M._final)||{},fDate=fin.date||l,fLabel=fin.label||"Plan complete",fEnd=istEnd(fDate),fp=pct(dAll,pAll),fLeft=dDiff(t,fDate);
+  const finH=`<div class="fin"><button type="button" class="fb ${started&&gap<-8?"hot":""}" data-hfin="1" aria-label="Final deadline, ${esc(fLabel)}, ${esc(fmt(fDate))}, ${fp}% of the plan done. Edit"><span class="k">Final deadline · ${esc(fLabel)}</span><b>${fLeft<0?"Passed":`<span data-cd="${fEnd}" data-long="1">${cdText(fEnd-Date.now(),true)}</span>`}</b><small>${esc(fmt(fDate,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))} · ${pl(Math.max(0,fLeft),"day")} left · ${fp}% of the plan done</small><span class="fbar"><i style="width:${fp}%"></i></span></button></div>`;
   const R=27,C=2*Math.PI*R;
   const ring=`<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="${R}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="6"/><circle class="rf" cx="32" cy="32" r="${R}" fill="none" stroke="${hotW?"#ffd166":"#fff"}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(C*wp/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/></svg><span class="rv" data-n="${wp}">${wp}%</span>`;
   // next item
@@ -339,7 +350,7 @@ function hud(){
   const c3=started?chip(gap<-2,"Pace",gap>=-0.5?"On track":"−"+hrs(-gap)+" h",gap>=-0.5?(gap>0.5?"+"+hrs(gap)+" h ahead":"vs plan to date"):"behind plan","plan")
     :chip(false,"Total",hrs(pAll)+" h","over 37 weeks","plan");
   const first=!hudPrev;
-  el.innerHTML=hero+track+`<div class="chips">${c1+c2+c3}</div>`;
+  el.innerHTML=hero+finH+track+`<div class="chips">${c1+c2+c3}</div>`;
   el.classList.toggle("intro",first);
   // animate ring and percent from the last value
   const from=first?0:hudPrev.wp,rf=el.querySelector(".rf"),rv=el.querySelector(".rv");
@@ -357,6 +368,7 @@ document.getElementById("hud").addEventListener("click",e=>{
   const d=e.target.closest("[data-hdone]");
   if(d){const[k,ix]=findItem(d.dataset.hdone);if(!k)return;const t=today(),was=dayState(t);
     if(change([k],()=>{W[k].items[ix].x=true},"Done: "+W[k].items[ix].t)){if(was!=="ok"&&dayState(t)==="ok")celebrate("Day complete. Great work!")}return}
+  if(e.target.closest("[data-hfin]")){openFinalSheet();return}
   const b=e.target.closest("[data-hgo]");if(!b)return;const v=b.dataset.hgo;if(v==="today")cur=clampDay(today());if(v==="week")curWk=wkOf(clampDay(today()));go(v)});
 function itemRow(i,o={}){
   const c=CATS[i.c]||CATS.other,dh=doneH(i);
@@ -576,6 +588,24 @@ function openGoalSheet(k){
     if(h!==null&&!(h>=0)){msg.textContent="Target hours must be a number, or leave it empty to use the planned hours.";return}
     const gx=isOn("#g-x"),ct=w.cp?g("#g-c").value.trim():null,cx=w.cp?isOn("#g-cx"):null;
     if(change([k],()=>{const x=W[k];x.goal=goal;x.deadline=dl;if(h===null)delete x.target;else x.target=h;x.gd=gx;if(x.cp){x.cp.t=ct||x.cp.t;x.cp.x=cx}},"Week "+w.n+" goal saved"))closeSheet();
+  };
+}
+function openFinalSheet(){
+  if(!ready||!metaReady){toast("Still loading your saved data.");return}
+  const fin=M._final||{},l=lastDay();edit={final:1};
+  showSheet(`<h2 id="sh-t">Final deadline</h2>
+  <p class="note" style="margin:0">The countdown at the top runs to this date. The plan itself ends ${esc(fmt(l,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))}.</p>
+  <label class="f"><span>What you're aiming for</span><input type="text" id="f-l" maxlength="60" placeholder="Plan complete" value="${esc(fin.label||"")}"></label>
+  <label class="f"><span>By when</span><input type="date" id="f-d" value="${esc(fin.date||l)}"></label>
+  <p class="note" id="e-msg"></p>
+  <div class="row" style="margin-top:8px">${fin.date||fin.label?`<button class="btn" type="button" id="f-reset">Use the plan's end</button>`:""}<span class="sp"></span><button class="btn" type="button" id="e-cancel">Cancel</button><button class="btn p" type="button" id="e-save">Save</button></div>`,true);
+  const done=(msg)=>{saveMeta();closeSheet();render();toast(msg,null)};
+  const r=sheet.querySelector("#f-reset");if(r)r.onclick=()=>{delete M._final;done("Final deadline set to the plan's end")};
+  sheet.querySelector("#e-save").onclick=()=>{
+    const lab=sheet.querySelector("#f-l").value.trim(),d=sheet.querySelector("#f-d").value;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){sheet.querySelector("#e-msg").textContent="Pick a date.";return}
+    if(!lab&&d===l)delete M._final;else M._final={label:lab,date:d};
+    done("Final deadline saved");
   };
 }
 function openMonthSheet(m){
