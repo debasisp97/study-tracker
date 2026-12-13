@@ -323,7 +323,7 @@ function hud(){
   const past=w.items.filter(i=>i.d<t),behindWk=started&&sum(past,i=>i.h)-sum(past,doneH)>0.5,left=dDiff(t,w.deadline);
   const hotW=!w.gd&&s.d<tg&&(behindWk||left<=1);
   const items=wks().flatMap(x=>x.items),dAll=sum(items,doneH),pAll=sum(items,i=>i.h),gap=dAll-sum(items.filter(i=>i.d<t),i=>i.h);
-  const fin=(M&&M._final)||{},fDate=fin.date||l,fLabel=fin.label||"Plan complete",fEnd=istEnd(fDate),fp=pct(dAll,pAll),fLeft=dDiff(t,fDate);
+  const fin=(M&&M._final)||{},fDate=l,fLabel=fin.label||"Plan complete",fEnd=istEnd(fDate),fp=pct(dAll,pAll),fLeft=dDiff(t,fDate);
   const finH=`<div class="fin"><button type="button" class="fb ${started&&gap<-8?"hot":""}" data-hfin="1" aria-label="Final deadline, ${esc(fLabel)}, ${esc(fmt(fDate))}, ${fp}% of the plan done. Edit"><span class="k">Final deadline · ${esc(fLabel)}</span><b>${fLeft<0?"Passed":`<span data-cd="${fEnd}" data-long="1">${cdText(fEnd-Date.now(),true)}</span>`}</b><small>${esc(fmt(fDate,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))} · ${pl(Math.max(0,fLeft),"day")} left · ${fp}% of the plan done</small><span class="fbar"><i style="width:${fp}%"></i></span></button></div>`;
   const R=27,C=2*Math.PI*R;
   const ring=`<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="${R}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="6"/><circle class="rf" cx="32" cy="32" r="${R}" fill="none" stroke="${hotW?"#ffd166":"#fff"}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(C*wp/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/></svg><span class="rv" data-n="${wp}">${wp}%</span>`;
@@ -332,7 +332,7 @@ function hud(){
   const next=!dayI.length?`<div class="next"><span class="k">Today</span><span class="nt">Rest day. Recharge.</span></div>`
     :nx?`<div class="next"><span class="k">${started?"Up next":"First up"}</span><span class="nt">${esc(nx.t)}</span><span class="nh">${hrs(nx.h)} h</span>${started?`<button type="button" class="nd" data-hdone="${esc(nx.id)}" aria-label="Mark done: ${esc(nx.t)}">✓ Done</button>`:""}</div>`
     :`<div class="next ok"><span class="k">Today</span><span class="nt">All done for today. Great work.</span><span class="nh">✓</span></div>`;
-  const hero=`<div class="hero"><div class="ht"><span class="k">${started?`${greet()}, Tedd · ${esc(PH[w.ph]||"")} · day ${dDiff(w.start,t)+1} of 7`:`${greet()}, Tedd · starts ${esc(fmt(f,{weekday:"long"}))}`}</span>
+  const hero=`<div class="hero"><div class="ht"><span class="k">${started?`${greet()}, Tedd · ${esc(PH[w.ph]||"")} · day ${dDiff(w.start,t)+1} of ${dDiff(w.start,w.end)+1}`:`${greet()}, Tedd · starts ${esc(fmt(f,{weekday:"long"}))}`}</span>
     <b>Week ${w.n}<span> of ${n}</span></b>
     <span class="hg">${w.goal?esc(w.goal):"No goal set for this week"}</span></div>
     <button type="button" class="ring" data-hgo="week" aria-label="This week: ${hrs(s.d)} of ${hrs(tg)} hours done, open week">${ring}<small>${hrs(s.d)}/${hrs(tg)} h</small></button></div>${next}`;
@@ -348,7 +348,7 @@ function hud(){
   if(!started){const st=istStart(f);c2=chip(true,"Starts in",`<span data-cd="${st}">${cdText(st-Date.now())}</span>`,`${hrs(sum(dayItems(f),i=>i.h))} h on day 1`,"today")}
   else{const sc=stats(dayItems(t)),rest=sc.n-sc.x,te=istEnd(t);c2=chip(sc.n>0&&rest>0&&istHour()>=18,"Today",sc.n?`${hrs(sc.d)}/${hrs(sc.p)} h`:"Rest",sc.n&&rest?`<span data-cd="${te}">${cdText(te-Date.now())}</span> left today`:sc.n?"All done ✓":"nothing planned","today")}
   const c3=started?chip(gap<-2,"Pace",gap>=-0.5?"On track":"−"+hrs(-gap)+" h",gap>=-0.5?(gap>0.5?"+"+hrs(gap)+" h ahead":"vs plan to date"):"behind plan","plan")
-    :chip(false,"Total",hrs(pAll)+" h","over 37 weeks","plan");
+    :chip(false,"Total",hrs(pAll)+" h","over "+n+" weeks","plan");
   const first=!hudPrev;
   el.innerHTML=hero+finH+track+`<div class="chips">${c1+c2+c3}</div>`;
   el.classList.toggle("intro",first);
@@ -590,22 +590,71 @@ function openGoalSheet(k){
     if(change([k],()=>{const x=W[k];x.goal=goal;x.deadline=dl;if(h===null)delete x.target;else x.target=h;x.gd=gx;if(x.cp){x.cp.t=ct||x.cp.t;x.cp.x=cx}},"Week "+w.n+" goal saved"))closeSheet();
   };
 }
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],DRE=/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g;
+// rewrite "Sun Jan 17" style dates in a text with map(isoDate)->isoDate
+function redate(txt,map,lo,hi){if(!txt)return txt;return txt.replace(DRE,(all,wd,mo,dd)=>{const mi=MON.indexOf(mo);let best=null;
+  for(let y=Number(lo.slice(0,4))-1;y<=Number(hi.slice(0,4))+1;y++){const d=iso(new Date(Date.UTC(y,mi,Number(dd))));if(d>=add(lo,-40)&&d<=add(hi,40)){best=d;break}}
+  if(!best)return all;const nd=map(best);return nd===best?all:fmt(nd)})}
+function fitWeek(w,ns,ne){ // place a week's items inside ns..ne, keeping their order
+  const os=w.start,oe=w.end,on=dDiff(os,oe)+1,nn=dDiff(ns,ne)+1;
+  const m=d=>{if(d<os)return ns;if(d>oe)return ne;const x=add(ns,Math.floor(dDiff(os,d)*nn/on));return x>ne?ne:x};
+  w.items.forEach(i=>{i.d=m(i.d)});const dl=w.deadline===oe||!w.deadline?ne:m(w.deadline);
+  const map=d=>d===oe||d===w.deadline?dl:(d>=os&&d<=oe?m(d):d);
+  w.goal=redate(w.goal,map,os,oe);if(w.cp)w.cp.t=redate(w.cp.t,map,os,oe);
+  w.start=ns;w.end=ne;w.deadline=dl;return w}
+// Work out new week ranges so the plan ends on E. Days before today never move.
+function planFit(E){
+  const list=ids(),f=firstDay(),l=lastDay(),t=today(),a=t>f?t:f;
+  const rem=list.filter(k=>W[k].end>=a);if(!rem.length)return{err:"The plan has already ended."};
+  const minE=add(a,rem.length-1);if(E<minE)return{err:`Pick ${fmt(minE,{month:"short",day:"numeric",year:"numeric"})} or later, so each remaining week keeps at least a day.`};
+  const N=dDiff(a,l)+1,Nn=dDiff(a,E)+1,m=d=>d<a?d:add(a,Math.floor(dDiff(a,d)*Nn/N));
+  const st=rem.map((k,j)=>j===0?W[k].start:m(W[k].start));
+  for(let j=1;j<st.length;j++)if(st[j]<=st[j-1])st[j]=add(st[j-1],1);
+  const rng={};rem.forEach((k,j)=>{rng[k]=[st[j],j<st.length-1?add(st[j+1],-1):E]});
+  const items=rem.flatMap(k=>W[k].items.filter(i=>i.d>=a)),hrsLeft=sum(items.filter(i=>!i.x),i=>i.h);
+  return{a,E,rng,rem,hrsLeft,oldDays:N,newDays:Nn,moved:items.length};
+}
+function applyFit(F){
+  const {a,rng,rem}=F,notes={};
+  ids().forEach(k=>{const n=W[k].notes||{};Object.keys(n).forEach(d=>{notes[d]=n[d]})});
+  rem.forEach(k=>{const w=W[k],[ns,ne]=rng[k],os=w.start,oe=w.end;
+    if(os<a){ // current week: keep what's before today, fit the rest into today..ne
+      const keep=w.items.filter(i=>i.d<a),rest={start:a,end:oe,deadline:w.deadline,goal:w.goal,cp:w.cp,items:w.items.filter(i=>i.d>=a)};
+      fitWeek(rest,a,ne);w.items=keep.concat(rest.items);w.goal=rest.goal;w.deadline=rest.deadline;w.end=ne;
+    }else fitWeek(w,ns,ne);
+  });
+  ids().forEach(k=>{W[k].notes={}});
+  const lastK=ids()[ids().length-1];
+  Object.keys(notes).forEach(d=>{const k=wkOf(d)||(d>lastDay()?lastK:ids()[0]);W[k].notes[d]=notes[d]});
+}
 function openFinalSheet(){
   if(!ready||!metaReady){toast("Still loading your saved data.");return}
   const fin=M._final||{},l=lastDay();edit={final:1};
   showSheet(`<h2 id="sh-t">Final deadline</h2>
-  <p class="note" style="margin:0">The countdown at the top runs to this date. The plan itself ends ${esc(fmt(l,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))}.</p>
+  <p class="note" style="margin:0">This is the day the whole plan ends. Change it and every remaining week, item, goal and checkpoint moves to fit. Days before today stay as they are.</p>
   <label class="f"><span>What you're aiming for</span><input type="text" id="f-l" maxlength="60" placeholder="Plan complete" value="${esc(fin.label||"")}"></label>
-  <label class="f"><span>By when</span><input type="date" id="f-d" value="${esc(fin.date||l)}"></label>
+  <label class="f"><span>End the plan on</span><input type="date" id="f-d" value="${esc(l)}"></label>
+  <p class="note" id="f-prev" aria-live="polite"></p>
   <p class="note" id="e-msg"></p>
-  <div class="row" style="margin-top:8px">${fin.date||fin.label?`<button class="btn" type="button" id="f-reset">Use the plan's end</button>`:""}<span class="sp"></span><button class="btn" type="button" id="e-cancel">Cancel</button><button class="btn p" type="button" id="e-save">Save</button></div>`,true);
-  const done=(msg)=>{saveMeta();closeSheet();render();toast(msg,null)};
-  const r=sheet.querySelector("#f-reset");if(r)r.onclick=()=>{delete M._final;done("Final deadline set to the plan's end")};
+  <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn" type="button" id="e-cancel">Cancel</button><button class="btn p" type="button" id="e-save">Save</button></div>`,true);
+  const dI=sheet.querySelector("#f-d"),pv=sheet.querySelector("#f-prev"),lI=sheet.querySelector("#f-l");
+  const preview=()=>{const d=dI.value;sheet.querySelector("#e-msg").textContent="";
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d===l){pv.textContent="";return}
+    const F=planFit(d);if(F.err){pv.textContent=F.err;return}
+    const per=x=>hrs(F.hrsLeft/x);
+    pv.textContent=`${d<l?"Brings the end in by":"Pushes the end out by"} ${pl(Math.abs(dDiff(l,d)),"day")}. ${F.moved} items move. The work left goes from about ${per(F.oldDays)} h a day to about ${per(F.newDays)} h a day.`};
+  dI.addEventListener("input",preview);dI.addEventListener("change",preview);
+  sheetGuard=()=>dI.value!==l||lI.value.trim()!==(fin.label||"");
   sheet.querySelector("#e-save").onclick=()=>{
-    const lab=sheet.querySelector("#f-l").value.trim(),d=sheet.querySelector("#f-d").value;
+    const lab=lI.value.trim(),d=dI.value;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){sheet.querySelector("#e-msg").textContent="Pick a date.";return}
-    if(!lab&&d===l)delete M._final;else M._final={label:lab,date:d};
-    done("Final deadline saved");
+    const labChanged=lab!==(fin.label||"");
+    if(labChanged){if(lab)M._final={label:lab};else delete M._final;saveMeta()}
+    else if(M._final&&M._final.date){M._final={label:M._final.label};if(!M._final.label)delete M._final;saveMeta()}
+    if(d===l){closeSheet();render();toast(labChanged?"Final deadline saved":"Nothing changed",null);return}
+    const F=planFit(d);if(F.err){sheet.querySelector("#e-msg").textContent=F.err;return}
+    sheetGuard=null;
+    if(change(ids(),()=>applyFit(F),"The plan now ends "+fmt(d,{weekday:"short",month:"short",day:"numeric",year:"numeric"})))closeSheet();
   };
 }
 function openMonthSheet(m){
@@ -651,7 +700,7 @@ app.addEventListener("click",e=>{
   if(b.id==="catchup"){const t=today(),k=wkOf(t);if(!k)return;const n=W[k].items.filter(i=>i.d<t&&!i.x).length;change([k],()=>{const mv=W[k].items.filter(i=>i.d<t&&!i.x);W[k].items=W[k].items.filter(i=>!(i.d<t&&!i.x));mv.forEach(i=>{i.d=t;insertAt(k,i)})},pl(n,"item")+" moved to today");return}
   if(b.id==="load"){loadPlan(b);return}
   if(b.id==="upgrade"){upgradePlan(b);return}
-  if(b.id==="reset"){const k=curWk;getPlan().then(p=>{if(!p||!p[k]){toast("Couldn't read the original plan.");return}change([k],()=>{W[k]=clone(p[k])},"Week "+W[k].n+" reset to the plan")});return}
+  if(b.id==="reset"){const k=curWk;getPlan().then(p=>{if(!p||!p[k]){toast("Couldn't read the original plan.");return}change([k],()=>{W[k]=fitWeek(clone(p[k]),W[k].start,W[k].end)},"Week "+W[k].n+" reset to the plan")});return}
   if(b.id==="push"){
     const nd=add(cur,1),sk=wkOf(cur),tk=wkOf(nd);if(!tk){toast("There's no next day in the plan.");return}
     const ks=sk===tk?[sk]:[sk,tk];
