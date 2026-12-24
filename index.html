@@ -278,7 +278,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 const CATS={ml:["ML","#1240e0"],dl:["Deep learning","#0b8a8a"],genai:["GenAI","#e0611f"],dsa:["DSA","#6b4fd8"],hld:["System design","#5c6b7a"],mlsd:["ML system design","#2b7bd0"],topics:["SQL, stats, tools","#a07a00"],cloud:["Cloud","#0f8fb5"],project:["Project","#c2185b"],review:["Review","#7a8496"],mock:["Mocks","#b45309"],apps:["Applications","#15803d"],setup:["Setup","#64748b"],other:["Other","#94a3b8"]};
 const PH=["Kickoff","ML","Deep learning and GenAI","Interview mode","Interview season"];
 const app=document.getElementById("app"),syncEl=document.getElementById("sync"),ov=document.getElementById("ov"),sheet=document.getElementById("sheet"),toastEl=document.getElementById("toast");
-const PV=3;let loadingPlan=false,db=null,ready=false,failed=false,W={},pend={},busy={},undo=[],view="today",cur=null,curWk=null,curMon=null,dirty=false,query="",tTimer=null,loadTimer=null;
+const PV=4;let loadingPlan=false,db=null,ready=false,failed=false,W={},pend={},busy={},undo=[],view="today",cur=null,curWk=null,curMon=null,dirty=false,query="",tTimer=null,loadTimer=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -580,9 +580,9 @@ function render(){
   if(a&&app.contains(a)&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT")){dirty=true;return}
   dirty=false;
   document.querySelectorAll("nav a").forEach(x=>{if(x.dataset.v===view)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
-  if(!ids().length){app.innerHTML=ready?`<div class="empty"><h2 style="font-size:28px;color:var(--ink)">Your 37-week plan is ready to load</h2><p>This puts every day from Mon Dec 14 to Sun Aug 29 into the tracker, with each week's goal and deadline. You only do this once${db&&db.local?", and it's saved in this browser":", and it's saved for every device you open this on"}.</p><button class="btn p" type="button" id="load">Load the plan</button><p class="note" id="lmsg"></p></div>`:`<p class="empty">${failed?"Your saved plan can't be reached right now. Try opening this page again later.":"Loading your plan…"}</p>`;return}
+  if(!ids().length){app.innerHTML=ready?`<div class="empty"><h2 style="font-size:28px;color:var(--ink)">Your 37-week plan is ready to load</h2><p>This puts every day from Fri Dec 25 to Sun Aug 15 into the tracker, with each week's goal and deadline. You only do this once${db&&db.local?", and it's saved in this browser":", and it's saved for every device you open this on"}.</p><button class="btn p" type="button" id="load">Load the plan</button><p class="note" id="lmsg"></p></div>`:`<p class="empty">${failed?"Your saved plan can't be reached right now. Try opening this page again later.":"Loading your plan…"}</p>`;return}
   const old=ready?ids().filter(k=>W[k].pv!==PV):[];
-  const up=old.length?`<div class="zone" style="margin-bottom:14px;box-shadow:inset 4px 0 0 var(--blue2)"><h2 style="font-size:20px;margin-bottom:6px">Your plan changed</h2><p style="margin:0 0 8px">The plan now starts Mon Dec 14, weeks run Monday to Sunday, and it ends Sun Aug 29. Load the updated plan to replace the old one.</p><p class="note" style="margin:0 0 10px">Anything you ticked or logged hours on moves with its topic to the new date. Notes and items you added keep their dates. A copy of the old plan is kept as a backup.</p><button class="btn p" type="button" id="upgrade">Load the updated plan</button><p class="note" id="umsg"></p></div>`:"";
+  const up=old.length?`<div class="zone" style="margin-bottom:14px;box-shadow:inset 4px 0 0 var(--blue2)"><h2 style="font-size:20px;margin-bottom:6px">Your plan changed</h2><p style="margin:0 0 8px">The plan now starts Fri Dec 25 and ends Sun Aug 15. Each week is about 6 days long so all 37 weeks fit. Load the updated plan to replace the old one.</p><p class="note" style="margin:0 0 10px">Anything you ticked or logged hours on moves with its topic to the new date. Notes and items you added keep their dates. A copy of the old plan is kept as a backup.</p><button class="btn p" type="button" id="upgrade">Load the updated plan</button><p class="note" id="umsg"></p></div>`:"";
   const miss=!old.length&&ready&&ids().length<37?`<div class="zone" style="margin-bottom:14px"><p style="margin:0 0 8px">Some weeks of the plan didn't finish loading.</p><button class="btn p" type="button" id="load">Load the missing weeks</button><p class="note" id="lmsg"></p></div>`:"";
   const y=window.scrollY;
   app.innerHTML=up+miss+(view==="week"?vWeek():view==="month"?vMonth():view==="plan"?vPlan():vToday());
@@ -811,7 +811,7 @@ let lastT=today();setInterval(()=>{const t=today();if(t!==lastT){lastT=t;cur=cla
 
 /* ---------- data ---------- */
 let planCache=null;
-async function getPlan(){if(planCache)return planCache;try{const r=await fetch("plan.json?v=3",{cache:"no-store"});if(!r.ok)return null;const j=await r.json();if(!Object.values(j).every(w=>w&&w.pv===PV))return null;planCache=j;return planCache}catch(e){return null}}
+async function getPlan(){if(planCache)return planCache;try{const r=await fetch("plan.json?v=4",{cache:"no-store"});if(!r.ok)return null;const j=await r.json();if(!Object.values(j).every(w=>w&&w.pv===PV))return null;planCache=j;return planCache}catch(e){return null}}
 async function upgradePlan(b){
   const m=document.getElementById("umsg");if(!ready||!db||loadingPlan)return;b.disabled=true;loadingPlan=true;
   const stop=t=>{m.textContent=t;b.disabled=false;loadingPlan=false};
