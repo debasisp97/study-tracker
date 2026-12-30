@@ -278,7 +278,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 const CATS={ml:["ML","#1240e0"],dl:["Deep learning","#0b8a8a"],genai:["GenAI","#e0611f"],dsa:["DSA","#6b4fd8"],hld:["System design","#5c6b7a"],mlsd:["ML system design","#2b7bd0"],topics:["SQL, stats, tools","#a07a00"],cloud:["Cloud","#0f8fb5"],project:["Project","#c2185b"],review:["Review","#7a8496"],mock:["Mocks","#b45309"],apps:["Applications","#15803d"],setup:["Setup","#64748b"],other:["Other","#94a3b8"]};
 const PH=["Kickoff","ML","Deep learning and GenAI","Interview mode","Interview season"];
 const app=document.getElementById("app"),syncEl=document.getElementById("sync"),ov=document.getElementById("ov"),sheet=document.getElementById("sheet"),toastEl=document.getElementById("toast");
-const PV=4;let loadingPlan=false,db=null,ready=false,failed=false,W={},pend={},busy={},undo=[],view="today",cur=null,curWk=null,curMon=null,dirty=false,query="",tTimer=null,loadTimer=null;
+const PV=5;let loadingPlan=false,db=null,ready=false,failed=false,W={},pend={},busy={},undo=[],view="today",cur=null,curWk=null,curMon=null,dirty=false,query="",tTimer=null,loadTimer=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -567,6 +567,7 @@ function vPlan(){
   const q=query.trim().toLowerCase(),res=q?items.filter(i=>i.t.toLowerCase().includes(q)).slice(0,40):[];
   return `<div class="grid"><div class="zone"><span class="lbl">Hours logged, whole plan</span><div class="big">${hrs(dAll)} <span>of ${hrs(pAll)} h</span></div><div class="bar"><i style="width:${pct(dAll,pAll)}%"></i></div><p class="lbl" style="margin:8px 0 0">${pct(dAll,pAll)}% of the plan done</p></div>
   <div class="zone"><span class="lbl">Against plan to date</span><div class="big" style="color:${t<firstDay()?"inherit":gap>=0?"var(--ok)":"var(--warn)"}">${t<firstDay()?"Not started":(gap>=0?"+":"−")+hrs(Math.abs(gap))+" h"}</div><p class="lbl" style="margin:8px 0 0">${t<firstDay()?"Starts "+esc(fmt(firstDay())):(gap>=0?"Ahead of":"Behind")+" the "+hrs(pTo)+" h planned through today"}</p><p class="lbl" style="margin:4px 0 0">Weekly goals met: ${goalsMet} of ${past} past deadlines</p></div></div>
+  <div class="sec"><div class="row"><h2 class="sp">Plan dates</h2><button class="btn" type="button" id="pdates">Change dates</button></div><p class="note" style="margin:4px 0 0">${esc(fmt(firstDay(),{weekday:"short",month:"short",day:"numeric",year:"numeric"}))} to ${esc(fmt(lastDay(),{weekday:"short",month:"short",day:"numeric",year:"numeric"}))} · ${ids().length} weeks</p></div>
   <div class="sec"><h2>Find an item</h2><input type="text" id="q" placeholder="Search topics, e.g. LightGBM or RAG" value="${esc(query)}" autocomplete="off"><div id="res">${resHtml(res,q)}</div></div>
   <div class="sec"><h2>Checkpoints</h2><ul class="cps">${all.filter(w=>w.cp).map(w=>`<li><span class="tag ${w.cp.x?"ok":w.end<t?"late":"lt"}">${w.cp.x?"Passed":w.end<t?"Not passed":esc(fmt(w.end,{month:"short",day:"numeric"}))}</span><div class="sp"><b>Checkpoint ${esc(w.cp.k)}</b> · Week ${w.n}<p>${esc(w.cp.t)}</p></div><button class="btn ic" type="button" data-goal="${kOf(w)}" aria-label="Edit checkpoint ${esc(w.cp.k)}">✎</button></li>`).join("")}</ul></div>
   <div class="sec"><h2>Week by week</h2>${all.map(w=>{const d=sum(w.items,doneH),tg=w.target||sum(w.items,i=>i.h);return `<button type="button" class="wkrow ${kOf(w)===curK?"cur":""}" data-gowk="${kOf(w)}"><span>W${w.n} ${esc(fmt(w.start,{month:"short",day:"numeric"}))}</span><span class="tr"><i class="${d>=tg&&tg?"ok":""}" style="width:${pct(d,tg)}%"></i></span><em>${hrs(d)}/${hrs(tg)}${w.gd?" ✓":""}</em></button>`}).join("")}</div>
@@ -580,9 +581,9 @@ function render(){
   if(a&&app.contains(a)&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT")){dirty=true;return}
   dirty=false;
   document.querySelectorAll("nav a").forEach(x=>{if(x.dataset.v===view)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
-  if(!ids().length){app.innerHTML=ready?`<div class="empty"><h2 style="font-size:28px;color:var(--ink)">Your 37-week plan is ready to load</h2><p>This puts every day from Fri Dec 25 to Sun Aug 15 into the tracker, with each week's goal and deadline. You only do this once${db&&db.local?", and it's saved in this browser":", and it's saved for every device you open this on"}.</p><button class="btn p" type="button" id="load">Load the plan</button><p class="note" id="lmsg"></p></div>`:`<p class="empty">${failed?"Your saved plan can't be reached right now. Try opening this page again later.":"Loading your plan…"}</p>`;return}
+  if(!ids().length){app.innerHTML=ready?`<div class="empty"><h2 style="font-size:28px;color:var(--ink)">Your 37-week plan is ready to load</h2><p>This puts every day from Thu Dec 31 to Sun Aug 15 into the tracker, with each week's goal and deadline. You only do this once${db&&db.local?", and it's saved in this browser":", and it's saved for every device you open this on"}.</p><button class="btn p" type="button" id="load">Load the plan</button><p class="note" id="lmsg"></p></div>`:`<p class="empty">${failed?"Your saved plan can't be reached right now. Try opening this page again later.":"Loading your plan…"}</p>`;return}
   const old=ready?ids().filter(k=>W[k].pv!==PV):[];
-  const up=old.length?`<div class="zone" style="margin-bottom:14px;box-shadow:inset 4px 0 0 var(--blue2)"><h2 style="font-size:20px;margin-bottom:6px">Your plan changed</h2><p style="margin:0 0 8px">The plan now starts Fri Dec 25 and ends Sun Aug 15. Each week is about 6 days long so all 37 weeks fit. Load the updated plan to replace the old one.</p><p class="note" style="margin:0 0 10px">Anything you ticked or logged hours on moves with its topic to the new date. Notes and items you added keep their dates. A copy of the old plan is kept as a backup.</p><button class="btn p" type="button" id="upgrade">Load the updated plan</button><p class="note" id="umsg"></p></div>`:"";
+  const up=old.length?`<div class="zone" style="margin-bottom:14px;box-shadow:inset 4px 0 0 var(--blue2)"><h2 style="font-size:20px;margin-bottom:6px">Your plan changed</h2><p style="margin:0 0 8px">The plan now starts Thu Dec 31 and ends Sun Aug 15. Each week is about 6 days long so all 37 weeks fit. Load the updated plan to replace the old one.</p><p class="note" style="margin:0 0 10px">Anything you ticked or logged hours on moves with its topic to the new date. Notes and items you added keep their dates. A copy of the old plan is kept as a backup.</p><button class="btn p" type="button" id="upgrade">Load the updated plan</button><p class="note" id="umsg"></p></div>`:"";
   const miss=!old.length&&ready&&ids().length<37?`<div class="zone" style="margin-bottom:14px"><p style="margin:0 0 8px">Some weeks of the plan didn't finish loading.</p><button class="btn p" type="button" id="load">Load the missing weeks</button><p class="note" id="lmsg"></p></div>`:"";
   const y=window.scrollY;
   app.innerHTML=up+miss+(view==="week"?vWeek():view==="month"?vMonth():view==="plan"?vPlan():vToday());
@@ -716,34 +717,69 @@ function applyFit(F){
   const lastK=ids()[ids().length-1];
   Object.keys(notes).forEach(d=>{const k=wkOf(d)||(d>lastDay()?lastK:ids()[0]);W[k].notes[d]=notes[d]});
 }
+// Move the whole plan to run from S to E: weeks keep their share of the days, and each week's items are spread
+// over its days in order, with weekend days carrying about twice a weekday (up to about 8 h).
+function fullFit(S,E){
+  const list=ids(),f=firstDay(),l=lastDay(),N=dDiff(f,l)+1,Nn=dDiff(S,E)+1;
+  if(E<S)return{err:"The end date has to come after the start date."};
+  if(Nn<list.length)return{err:`Leave at least ${list.length} days between the start and the end, one for each week.`};
+  const m=d=>add(S,Math.floor(dDiff(f,d)*Nn/N));
+  const st=list.map((k,j)=>j===0?S:m(W[k].start));
+  for(let j=1;j<st.length;j++)if(st[j]<=st[j-1])st[j]=add(st[j-1],1);
+  if(st[st.length-1]>E)return{err:`Leave at least ${list.length} days between the start and the end, one for each week.`};
+  const rng={};list.forEach((k,j)=>{rng[k]=[st[j],j<list.length-1?add(st[j+1],-1):E]});
+  const tot=sum(list.flatMap(k=>W[k].items),i=>i.h);
+  return{full:1,S,E,rng,list,oldAvg:tot/N,newAvg:tot/Nn,weeks:list.length};
+}
+function spreadWeek(w,ns,ne){
+  const os=w.start,oe=w.end,on=dDiff(os,oe)+1,nn=dDiff(ns,ne)+1,days=[];for(let d=ns;d<=ne;d=add(d,1))days.push(d);
+  const H=sum(w.items,i=>i.h),we=d=>{const x=pd(d).getUTCDay();return x===0||x===6};let wt=days.map(d=>we(d)?2:1);
+  for(let r=0;r<6;r++){const tw=sum(wt,x=>x),t=wt.map(x=>H*x/tw),over=days.map((d,k)=>we(d)&&t[k]>8?k:-1).filter(k=>k>=0);
+    if(!over.length||days.every(we))break;over.forEach(k=>{wt[k]*=8/t[k]})}
+  const tw=sum(wt,x=>x),its=w.items.map((i,j)=>[i,j]).sort((a,b)=>a[0].d<b[0].d?-1:a[0].d>b[0].d?1:a[1]-b[1]);let acc=0;
+  its.forEach(([i])=>{const mid=(acc+i.h/2)/(H||1)*tw;acc+=i.h;let c=0,pick=days[days.length-1];for(let k=0;k<days.length;k++){c+=wt[k];if(mid<=c){pick=days[k];break}}i.d=pick});
+  w.items.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+  const mp=d=>{if(d<os)return ns;if(d>oe)return ne;const x=add(ns,Math.floor(dDiff(os,d)*nn/on));return x>ne?ne:x};
+  const map=d=>d===oe||d===w.deadline?ne:(d>=os&&d<=oe?mp(d):d);
+  w.goal=redate(w.goal,map,os,oe);if(w.cp)w.cp.t=redate(w.cp.t,map,os,oe);
+  w.start=ns;w.end=ne;w.deadline=ne;return w;
+}
+function applyFull(F){
+  const notes={};
+  F.list.forEach(k=>{const n=W[k].notes||{};Object.keys(n).forEach(d=>{if(!n[d])return;const dd=d<F.S?F.S:d>F.E?F.E:d;const ex=notes[dd];notes[dd]=ex&&ex!==n[d]?ex+"\n"+n[d]:n[d]})});
+  F.list.forEach(k=>{const[ns,ne]=F.rng[k];spreadWeek(W[k],ns,ne);W[k].notes={}});
+  Object.keys(notes).forEach(d=>{const k=wkOf(d)||F.list[0];W[k].notes[d]=notes[d]});
+}
 function openFinalSheet(){
   if(!ready||!metaReady){toast("Still loading your saved data.");return}
-  const fin=M._final||{},l=lastDay();edit={final:1};
-  showSheet(`<h2 id="sh-t">Final deadline</h2>
-  <p class="note" style="margin:0">This is the day the whole plan ends. Change it and every remaining week, item, goal and checkpoint moves to fit. Days before today stay as they are.</p>
+  const fin=M._final||{},f=firstDay(),l=lastDay(),long={weekday:"short",month:"short",day:"numeric",year:"numeric"};edit={final:1};
+  showSheet(`<h2 id="sh-t">Plan dates</h2>
+  <p class="note" style="margin:0">Change the start and every week, item, goal and checkpoint moves to fit between the new dates. Change only the end and days before today stay as they are. You can undo either right after.</p>
   <label class="f"><span>What you're aiming for</span><input type="text" id="f-l" maxlength="60" placeholder="Plan complete" value="${esc(fin.label||"")}"></label>
-  <label class="f"><span>End the plan on</span><input type="date" id="f-d" value="${esc(l)}"></label>
+  <div class="row" style="gap:10px;align-items:flex-end"><label class="f sp"><span>Start the plan on</span><input type="date" id="f-s" value="${esc(f)}"></label><label class="f sp"><span>End the plan on</span><input type="date" id="f-d" value="${esc(l)}"></label></div>
   <p class="note" id="f-prev" aria-live="polite"></p>
   <p class="note" id="e-msg"></p>
   <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn" type="button" id="e-cancel">Cancel</button><button class="btn p" type="button" id="e-save">Save</button></div>`,true);
-  const dI=sheet.querySelector("#f-d"),pv=sheet.querySelector("#f-prev"),lI=sheet.querySelector("#f-l");
-  const preview=()=>{const d=dI.value;sheet.querySelector("#e-msg").textContent="";
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d===l){pv.textContent="";return}
-    const F=planFit(d);if(F.err){pv.textContent=F.err;return}
+  const dI=sheet.querySelector("#f-d"),sI=sheet.querySelector("#f-s"),pv=sheet.querySelector("#f-prev"),lI=sheet.querySelector("#f-l"),okD=x=>/^\d{4}-\d{2}-\d{2}$/.test(x);
+  const plan=()=>{const S=sI.value,d=dI.value;if(!okD(S)||!okD(d))return null;if(S===f&&d===l)return{same:1};return S!==f?fullFit(S,d):planFit(d)};
+  const preview=()=>{sheet.querySelector("#e-msg").textContent="";const F=plan();
+    if(!F||F.same){pv.textContent="";return}if(F.err){pv.textContent=F.err;return}
+    if(F.full){pv.textContent=`The plan will run from ${fmt(F.S,long)} to ${fmt(F.E,long)}, ${pl(dDiff(F.S,F.E)+1,"day")} for ${F.weeks} weeks. That's about ${hrs(F.newAvg)} h a day on average, ${F.newAvg>F.oldAvg+0.05?"up":"down"} from ${hrs(F.oldAvg)} h. Ticks and notes stay with their topics.`;if(Math.abs(F.newAvg-F.oldAvg)<0.05)pv.textContent=pv.textContent.replace(/, (up|down) from [\d.]+ h/,"");return}
     const per=x=>hrs(F.hrsLeft/x);
-    pv.textContent=`${d<l?"Brings the end in by":"Pushes the end out by"} ${pl(Math.abs(dDiff(l,d)),"day")}. ${F.moved} items move. The work left goes from about ${per(F.oldDays)} h a day to about ${per(F.newDays)} h a day.`};
-  dI.addEventListener("input",preview);dI.addEventListener("change",preview);
-  sheetGuard=()=>dI.value!==l||lI.value.trim()!==(fin.label||"");
+    pv.textContent=`${dI.value<l?"Brings the end in by":"Pushes the end out by"} ${pl(Math.abs(dDiff(l,dI.value)),"day")}. ${F.moved} items move. The work left goes from about ${per(F.oldDays)} h a day to about ${per(F.newDays)} h a day.`};
+  [dI,sI].forEach(x=>{x.addEventListener("input",preview);x.addEventListener("change",preview)});
+  sheetGuard=()=>dI.value!==l||sI.value!==f||lI.value.trim()!==(fin.label||"");
   sheet.querySelector("#e-save").onclick=()=>{
-    const lab=lI.value.trim(),d=dI.value;
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){sheet.querySelector("#e-msg").textContent="Pick a date.";return}
+    const lab=lI.value.trim(),S=sI.value,d=dI.value;
+    if(!okD(S)||!okD(d)){sheet.querySelector("#e-msg").textContent="Pick both dates.";return}
+    const F=plan();if(F&&F.err){sheet.querySelector("#e-msg").textContent=F.err;return}
     const labChanged=lab!==(fin.label||"");
     if(labChanged){if(lab)M._final={label:lab};else delete M._final;saveMeta()}
     else if(M._final&&M._final.date){M._final={label:M._final.label};if(!M._final.label)delete M._final;saveMeta()}
-    if(d===l){closeSheet();render();toast(labChanged?"Final deadline saved":"Nothing changed",null);return}
-    const F=planFit(d);if(F.err){sheet.querySelector("#e-msg").textContent=F.err;return}
+    if(F.same){closeSheet();render();toast(labChanged?"Final deadline saved":"Nothing changed",null);return}
     sheetGuard=null;
-    if(change(ids(),()=>applyFit(F),"The plan now ends "+fmt(d,{weekday:"short",month:"short",day:"numeric",year:"numeric"})))closeSheet();
+    const msg=F.full?"The plan now runs "+fmt(S,{month:"short",day:"numeric"})+" to "+fmt(d,{month:"short",day:"numeric",year:"numeric"}):"The plan now ends "+fmt(d,long);
+    if(change(ids(),()=>F.full?applyFull(F):applyFit(F),msg)){cur=clampDay(today());curWk=null;curMon=null;closeSheet();render()}
   };
 }
 function openMonthSheet(m){
@@ -789,6 +825,7 @@ app.addEventListener("click",e=>{
   if(b.id==="catchup"){const t=today(),k=wkOf(t);if(!k)return;const n=W[k].items.filter(i=>i.d<t&&!i.x).length;change([k],()=>{const mv=W[k].items.filter(i=>i.d<t&&!i.x);W[k].items=W[k].items.filter(i=>!(i.d<t&&!i.x));mv.forEach(i=>{i.d=t;insertAt(k,i)})},pl(n,"item")+" moved to today");return}
   if(b.id==="load"){loadPlan(b);return}
   if(b.id==="upgrade"){upgradePlan(b);return}
+  if(b.id==="pdates"){openFinalSheet();return}
   if(b.id==="reset"){const k=curWk;getPlan().then(p=>{if(!p||!p[k]){toast("Couldn't read the original plan.");return}change([k],()=>{W[k]=fitWeek(clone(p[k]),W[k].start,W[k].end)},"Week "+W[k].n+" reset to the plan")});return}
   if(b.id==="push"){
     const nd=add(cur,1),sk=wkOf(cur),tk=wkOf(nd);if(!tk){toast("There's no next day in the plan.");return}
@@ -811,7 +848,7 @@ let lastT=today();setInterval(()=>{const t=today();if(t!==lastT){lastT=t;cur=cla
 
 /* ---------- data ---------- */
 let planCache=null;
-async function getPlan(){if(planCache)return planCache;try{const r=await fetch("plan.json?v=4",{cache:"no-store"});if(!r.ok)return null;const j=await r.json();if(!Object.values(j).every(w=>w&&w.pv===PV))return null;planCache=j;return planCache}catch(e){return null}}
+async function getPlan(){if(planCache)return planCache;try{const r=await fetch("plan.json?v=5",{cache:"no-store"});if(!r.ok)return null;const j=await r.json();if(!Object.values(j).every(w=>w&&w.pv===PV))return null;planCache=j;return planCache}catch(e){return null}}
 async function upgradePlan(b){
   const m=document.getElementById("umsg");if(!ready||!db||loadingPlan)return;b.disabled=true;loadingPlan=true;
   const stop=t=>{m.textContent=t;b.disabled=false;loadingPlan=false};

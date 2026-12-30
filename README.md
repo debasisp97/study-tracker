@@ -1,6 +1,6 @@
 # Study tracker
 
-A daily study tracker for a 37-week job switch prep plan, from Fri Dec 25, 2026 to Sun Aug 15, 2027. It covers ML, deep learning and GenAI, DSA, system design, and weekend topics, cloud and projects, at about 5 hours a day (1,183 hours in all).
+A daily study tracker for a 37-week job switch prep plan, from Thu Dec 31, 2026 to Sun Aug 15, 2027. It covers ML, deep learning and GenAI, DSA, system design, and weekend topics, cloud and projects, at about 5 hours a day (1,183 hours in all). You can change the start and end dates in the app: tap the final deadline card at the top, or use Plan dates in the Plan view.
 
 **Open it:** https://debasisp97.github.io/study-tracker/
 
